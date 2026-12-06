@@ -11,10 +11,9 @@
 
 ## Статус проекта
 
-Выполнен EDA полного датасета Criteo; проектирование MVP продолжается. Описаны бизнес-требования,
-алгоритм выбора ставок, архитектура и порядок оценки. Настроено окружение
-разработки. Реализация стратегии, симулятора и прогнозной модели — следующие этапы.
-Обучение моделей и сравнение торговых стратегий пока не выполнялись.
+Выполнены EDA и обучение прогноза конверсии: константный бейзлайн и
+логистическая регрессия. [Метрики и запуск](reports/models/README.md).
+Стратегия UCB и онлайн-пилот — следующие этапы.
 
 [Отчёт EDA](reports/eda/README.md) и [выполненный ноутбук](notebooks/01_criteo_eda.ipynb)
 содержат результаты анализа, визуализации и выводы для подготовки решения.
@@ -104,7 +103,7 @@ Pre-commit также проверяет YAML, TOML, конфликты слия
 uv sync --locked --group eda
 uv run --group eda python scripts/download_data.py
 uv run --group eda python scripts/run_eda.py
-uv run --group eda python -m unittest discover -s tests
+uv run --group eda --group train python -m unittest discover -s tests
 uv run --group eda jupyter lab notebooks/01_criteo_eda.ipynb
 ```
 
@@ -116,3 +115,16 @@ uv run --group eda jupyter lab notebooks/01_criteo_eda.ipynb
 Источник закреплён по ревизии, загрузчик проверяет SHA-256.
 Ноутбук содержит графики и выводы по рассчитанным агрегатам.
 После повторного анализа его можно выполнить заново через Jupyter.
+
+## Обучение моделей
+
+```bash
+uv sync --locked --group train
+uv run --group train python scripts/train_models.py
+```
+
+Нужна `data/eda.duckdb` после запуска EDA. Скрипт использует полный train,
+выбирает регуляризацию и число проходов по validation, затем оценивает test.
+Результаты — в `reports/models/`, веса — в `models/pconv/` вне Git.
+
+Все тесты: `uv run --group eda --group train python -m unittest discover -s tests`.
