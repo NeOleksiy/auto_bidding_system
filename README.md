@@ -11,9 +11,12 @@
 
 ## Статус проекта
 
-Выполнены EDA и обучение прогноза конверсии: константный бейзлайн и
-логистическая регрессия. [Метрики и запуск](reports/models/README.md).
-Стратегия UCB и онлайн-пилот — следующие этапы.
+Выполнены EDA, обучение pConv и условное сравнение стратегий ставок.
+Основная модель pConv — CatBoost; константа и логистическая регрессия — бейзлайны.
+Реализованы UCB1 и LinUCB, каждый проверен с pConv и без него.
+
+- [Прогноз конверсии](reports/catboost/README.md).
+- [Сравнение ставок](reports/bidding/README.md).
 
 [Отчёт EDA](reports/eda/README.md) и [выполненный ноутбук](notebooks/01_criteo_eda.ipynb)
 содержат результаты анализа, визуализации и выводы для подготовки решения.
@@ -123,8 +126,17 @@ uv sync --locked --group train
 uv run --group train python scripts/train_models.py
 ```
 
-Нужна `data/eda.duckdb` после запуска EDA. Скрипт использует полный train,
-выбирает регуляризацию и число проходов по validation, затем оценивает test.
-Результаты — в `reports/models/`, веса — в `models/pconv/` вне Git.
+Нужна `data/eda.duckdb` после запуска EDA. Скрипт регрессии сохранён как бейзлайн. Основные запуски:
+
+```bash
+uv run --group train python -m scripts.train_catboost --horizon-days 30
+uv run --group train python -m scripts.train_catboost --horizon-days 1
+uv run --group train python -m scripts.evaluate_bidding --horizon-days 1
+uv run --group train python -m scripts.evaluate_bidding --horizon-days 30
+```
+
+Исходное окно — 30 дней. Суточная цель — отдельный эксперимент для проверки
+обучения бандитов с задержкой, она не заменяет бизнес-цель. Результаты —
+в `reports/catboost/` и `reports/bidding/`, веса и состояние — в `models/` вне Git.
 
 Все тесты: `uv run --group eda --group train python -m unittest discover -s tests`.
