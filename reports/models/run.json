@@ -1,0 +1,69 @@
+{
+  "split_boundaries": [
+    1602720,
+    2136960
+  ],
+  "counts": {
+    "train": {
+      "rows": 9941432,
+      "positives": 486325
+    },
+    "validation": {
+      "rows": 3344259,
+      "positives": 166178
+    },
+    "test": {
+      "rows": 3182336,
+      "positives": 153693
+    }
+  },
+  "features": [
+    "campaign",
+    "cat1",
+    "cat2",
+    "cat3",
+    "cat4",
+    "cat5",
+    "cat6",
+    "cat7",
+    "cat8",
+    "cat9",
+    "sin_time",
+    "cos_time"
+  ],
+  "alpha_candidates": [
+    1e-06,
+    1e-05
+  ],
+  "epochs": 3,
+  "batch_size": 100352,
+  "selected_alpha": 1e-06,
+  "selected_epoch": 3,
+  "validation_log_loss": 0.15618306398391724,
+  "train_prevalence": 0.04891900885103877,
+  "seed": 42,
+  "learning_rate": "constant",
+  "eta0": 0.01,
+  "average": true,
+  "class_weight": null,
+  "calibration": "none",
+  "sklearn_version": "1.9.1",
+  "seconds": 40.1,
+  "source": {
+    "file": "criteo_attribution_dataset.tsv.gz",
+    "bytes": 653015824,
+    "sha256": "94ac7a465564349bc7ba008602211d5990a3c53cc133abc0aadef61ea2391a98",
+    "rows": 16468027,
+    "split_boundaries_seconds": [
+      1602720,
+      2136960
+    ],
+    "memory_limit": "1GB",
+    "threads": 2,
+    "duckdb_version": "2.0.0",
+    "plot_sample_rows": 100000,
+    "seed": 42,
+    "source_revision": "904188a63cbad78bee43cd26ff5ee4ac77903986",
+    "url": "https://huggingface.co/datasets/criteo/criteo-attribution-dataset/resolve/904188a63cbad78bee43cd26ff5ee4ac77903986/criteo_attribution_dataset.tsv.gz"
+  }
+}
