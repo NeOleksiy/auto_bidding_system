@@ -1,0 +1,41 @@
+{
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "python": "3.12.13",
+  "logical_cpus": 10,
+  "httpx": "0.28.1",
+  "server_workers": 1,
+  "rates": [
+    100,
+    500,
+    1000,
+    2000
+  ],
+  "duration_s": 15.0,
+  "repeats": 2,
+  "max_inflight": 200,
+  "timeout_s": 1.0,
+  "warmup_s": 2.0,
+  "model_version": "83ca3cf4ac0b6590",
+  "artifact_sha256": "83ca3cf4ac0b65907f9efbdb834cb67587c8e688be4c3fd7489c07e640b915b3",
+  "contexts": 256,
+  "unknown_category_every": 7,
+  "latency": "from scheduled arrival to complete response, including client dispatch lag",
+  "rtt": "from actual dispatch to complete response",
+  "host_note": "client and server share this host; no CPU/memory container limits",
+  "uvicorn_command": [
+    "python",
+    "-m",
+    "uvicorn",
+    "autobidding.api:app",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "8010",
+    "--workers",
+    "1",
+    "--no-access-log"
+  ],
+  "cpu": "Apple M4",
+  "ram_bytes": 17179869184,
+  "load_date": "2026-12-17"
+}

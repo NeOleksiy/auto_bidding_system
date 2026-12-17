@@ -12,10 +12,12 @@
 ## Статус проекта
 
 Выполнены EDA, обучение pConv и условное сравнение стратегий ставок.
-Основная модель pConv — CatBoost; константа и логистическая регрессия — бейзлайны.
+Для HTTP-инференса pConv используется логистическая регрессия.
+CatBoost сохранён как эксперимент: он не улучшил validation log loss.
 Реализованы UCB1 и LinUCB, каждый проверен с pConv и без него.
 
-- [Прогноз конверсии](reports/catboost/README.md).
+- [Логистическая регрессия](reports/models/README.md) и [эксперимент с CatBoost](reports/catboost/README.md).
+- [HTTP-инференс и нагрузочный тест](reports/serving/README.md).
 - [Сравнение ставок](reports/bidding/README.md).
 
 [Отчёт EDA](reports/eda/README.md) и [выполненный ноутбук](notebooks/01_criteo_eda.ipynb)
@@ -23,6 +25,58 @@
 
 [Дизайн-документ](docs/ml_system_design_doc.md) содержит постановку задачи,
 схемы бейзлайна и основного решения, план пилота и ограничения данных.
+
+## HTTP-инференс pConv
+
+Если `models/pconv/logistic.joblib` уже обучен:
+
+```bash
+uv sync --locked --group train
+uv run --group train python -m scripts.export_model
+uv run uvicorn autobidding.api:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log
+```
+
+Если весов нет, сначала выполните [загрузку и EDA](#анализ-данных), затем
+`uv run --group train python scripts/train_models.py`. Веса в Git не хранятся.
+
+В другом терминале:
+
+```bash
+curl http://127.0.0.1:8000/ready
+curl -X POST http://127.0.0.1:8000/v1/predict \
+  -H 'Content-Type: application/json' --data @examples/predict.json
+```
+
+Ответ содержит `pconv`, `model_version` и `horizon_days: 30`.
+Время и категории имеют тот же формат, что в Criteo; неизвестные категории допустимы.
+Схема запроса — [examples/predict.json](examples/predict.json), интерактивная документация —
+`http://127.0.0.1:8000/docs`. Проверки процесса — `/health`, модели — `/ready`,
+счётчики — `/metrics`. Модель загружается один раз, путь можно задать через
+`PCONV_MODEL_PATH`. Для обновления модели нужен перезапуск.
+
+Нагрузочный тест с собственным сервером на порту 8010:
+
+```bash
+uv run --group load python -m scripts.load_test --start-server
+```
+
+[Результаты](reports/serving/README.md): p95 на 100 запросах/с — 4,90–5,12 мс,
+без ошибок. Сервис выдаёт прогноз; ставки и бюджет через эту ручку не изменяются.
+
+## Контейнер
+
+После экспорта модели:
+
+```bash
+docker build -t autobidding-pconv .
+docker run --rm -p 127.0.0.1:8000:8000 \
+  --mount type=bind,src="$(pwd)/models/serving",dst=/models,readonly \
+  autobidding-pconv
+```
+
+Dockerfile подготовлен; тестировался нативный запуск, так как Docker daemon
+на машине выключен. Для пилота нужны повторная проверка в контейнере и целевые
+ограничения ресурсов.
 
 ## Подход
 
@@ -140,3 +194,5 @@ uv run --group train python -m scripts.evaluate_bidding --horizon-days 30
 в `reports/catboost/` и `reports/bidding/`, веса и состояние — в `models/` вне Git.
 
 Все тесты: `uv run --group eda --group train python -m unittest discover -s tests`.
+Проверка совпадения экспортированного инференса со sklearn на реальных данных:
+`uv run --group train python -m scripts.export_model --check-database data/eda.duckdb`.
