@@ -55,7 +55,7 @@ class InferenceTest(unittest.TestCase):
 
     def test_predict_and_health(self):
         body = self.frame.iloc[0].to_dict()
-        with TestClient(create_app(self.destination)) as client:
+        with TestClient(create_app(self.destination, self.root / "campaigns.sqlite3")) as client:
             self.assertEqual(client.get("/health").status_code, 200)
             self.assertEqual(client.get("/ready").status_code, 200)
             response = client.post("/v1/predict", json=body)
@@ -80,7 +80,7 @@ class InferenceTest(unittest.TestCase):
             {**body, "cat9": 2**64},
             {**body, "timestamp": 1.5},
         ]
-        with TestClient(create_app(self.destination)) as client:
+        with TestClient(create_app(self.destination, self.root / "campaigns.sqlite3")) as client:
             for invalid in cases:
                 self.assertEqual(client.post("/v1/predict", json=invalid).status_code, 422)
             self.assertEqual(
@@ -96,7 +96,7 @@ class InferenceTest(unittest.TestCase):
         corrupt.write_bytes(b"not a model")
         for path in [self.root / "missing.npz", corrupt]:
             with self.assertLogs("autobidding.api", level=logging.ERROR):
-                with TestClient(create_app(path)) as client:
+                with TestClient(create_app(path, self.root / "campaigns.sqlite3")) as client:
                     self.assertEqual(client.get("/health").status_code, 200)
                     self.assertEqual(client.get("/ready").status_code, 503)
                     self.assertEqual(

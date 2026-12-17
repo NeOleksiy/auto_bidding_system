@@ -13,6 +13,7 @@
 
 Выполнены EDA, обучение pConv и условное сравнение стратегий ставок.
 Для HTTP-инференса pConv используется логистическая регрессия.
+Ручки кампании объединяют pConv, LinUCB, резервирование бюджета и обратную связь.
 CatBoost сохранён как эксперимент: он не улучшил validation log loss.
 Реализованы UCB1 и LinUCB, каждый проверен с pConv и без него.
 
@@ -26,7 +27,7 @@ CatBoost сохранён как эксперимент: он не улучши�
 [Дизайн-документ](docs/ml_system_design_doc.md) содержит постановку задачи,
 схемы бейзлайна и основного решения, план пилота и ограничения данных.
 
-## HTTP-инференс pConv
+## Сервис ставок и pConv
 
 Если `models/pconv/logistic.joblib` уже обучен:
 
@@ -50,18 +51,62 @@ curl -X POST http://127.0.0.1:8000/v1/predict \
 Ответ содержит `pconv`, `model_version` и `horizon_days: 30`.
 Время и категории имеют тот же формат, что в Criteo; неизвестные категории допустимы.
 Схема запроса — [examples/predict.json](examples/predict.json), интерактивная документация —
-`http://127.0.0.1:8000/docs`. Проверки процесса — `/health`, модели — `/ready`,
+`http://127.0.0.1:8000/docs`. Проверки процесса — `/health`, готовности модели и хранилища — `/ready`,
 счётчики — `/metrics`. Модель загружается один раз, путь можно задать через
 `PCONV_MODEL_PATH`. Для обновления модели нужен перезапуск.
 
-Нагрузочный тест с собственным сервером на порту 8010:
+### Раунд кампании
+
+1. Создать кампанию с дневным бюджетом и пределом ставки:
 
 ```bash
-uv run --group load python -m scripts.load_test --start-server
+curl -X PUT http://127.0.0.1:8000/v1/campaigns/22589171 \
+  -H 'Content-Type: application/json' --data @examples/campaign.json
 ```
 
-[Результаты](reports/serving/README.md): p95 на 100 запросах/с — 4,90–5,12 мс,
-без ошибок. Сервис выдаёт прогноз; ставки и бюджет через эту ручку не изменяются.
+2. Получить ставку: сервис рассчитает pConv, выберет множитель LinUCB и зарезервирует сумму.
+
+```bash
+curl -X POST http://127.0.0.1:8000/v1/campaigns/22589171/round \
+  -H 'Content-Type: application/json' --data @examples/round.json
+```
+
+3. Передать результат аукциона. Пример проигрыша освобождает резерв
+   и сразу обновляет LinUCB наградой 0:
+
+```bash
+curl -X POST http://127.0.0.1:8000/v1/campaigns/22589171/rounds/demo-1/outcome \
+  -H 'Content-Type: application/json' -d '{"won":false,"cost_micros":0}'
+curl http://127.0.0.1:8000/v1/campaigns/22589171
+```
+
+Для выигрыша передайте `won: true` и `cost_micros` не выше ставки.
+После завершения 30-дневного окна передайте в `/rounds/demo-1/reward`
+`{"converted":false}` либо `{"converted":true,"conversion_id":"unique-event",`
+`"conversion_at":<Unix-время события>}`. До завершения окна ручка возвращает 409.
+Конверсия должна произойти в пределах окна; один `conversion_id` учитывается один раз.
+Ответственность за атрибуцию события конкретному раунду лежит на отправителе.
+
+`round_id` должен быть новым для каждого аукциона. Повтор того же запроса безопасен,
+изменение его содержимого возвращает 409. Настройки созданной кампании неизменяемы.
+При `no_bid` результат аукциона отправлять не нужно.
+
+День бюджета определяется по UTC на сервере. Денежные поля — целые миллионные доли
+условной единицы, не рубли. SQLite хранит бюджет, решения и LinUCB в
+`data/campaigns.sqlite3`; путь задаётся через `BIDDING_DB_PATH`.
+Данные сохраняются при перезапуске. Потерянный результат аукциона оставляет резерв:
+автоматического снятия резерва нет, результат нужно повторить с тем же `round_id`.
+LinUCB начинает с нового состояния, совместимого с текущей логистической моделью;
+экспериментальные веса под CatBoost не загружаются.
+
+Нагрузочный тест полного раунда с собственным сервером:
+
+```bash
+uv run --group load python -m scripts.load_rounds --workers 1
+uv run --group load python -m scripts.load_rounds --workers 2 --output reports/serving/round_load/2w
+```
+
+[Результаты и ограничения](reports/serving/README.md).
 
 ## Контейнер
 
@@ -71,6 +116,7 @@ uv run --group load python -m scripts.load_test --start-server
 docker build -t autobidding-pconv .
 docker run --rm -p 127.0.0.1:8000:8000 \
   --mount type=bind,src="$(pwd)/models/serving",dst=/models,readonly \
+  --mount type=volume,src=autobidding-state,dst=/state \
   autobidding-pconv
 ```
 

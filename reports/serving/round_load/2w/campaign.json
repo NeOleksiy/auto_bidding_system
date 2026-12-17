@@ -1,0 +1,46 @@
+{
+  "campaign": 73322,
+  "config": {
+    "alpha": 0.1,
+    "base_bid_micros": 1000000,
+    "daily_budget_micros": 1000000000000,
+    "max_bid_micros": 5000000,
+    "reference_pconv": 0.04891900885103877
+  },
+  "model_version": "83ca3cf4ac0b6590",
+  "horizon_days": 30,
+  "budget": {
+    "day": 20804,
+    "budget_micros": 1000000000000,
+    "spent_micros": 981313531,
+    "reserved_micros": 0,
+    "available_micros": 999018686469
+  },
+  "linucb": {
+    "counts": [
+      552,
+      552,
+      551,
+      551,
+      552
+    ],
+    "attempts": [
+      679,
+      674,
+      687,
+      703,
+      697
+    ],
+    "rewards": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "rounds": {
+    "awaiting_reward": 682,
+    "lost": 2758
+  }
+}

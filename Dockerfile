@@ -3,9 +3,11 @@ COPY --from=ghcr.io/astral-sh/uv:0.10.11 /uv /usr/local/bin/uv
 WORKDIR /app
 ENV UV_PYTHON_DOWNLOADS=never \
     PCONV_MODEL_PATH=/models/logistic.npz \
+    BIDDING_DB_PATH=/state/campaigns.sqlite3 \
     PYTHONUNBUFFERED=1
 COPY pyproject.toml uv.lock README.md .python-version ./
-RUN uv sync --frozen --no-dev && useradd --uid 10001 --create-home app
+RUN uv sync --frozen --no-dev && useradd --uid 10001 --create-home app \
+    && mkdir /state && chown app:app /state
 COPY autobidding ./autobidding
 USER 10001
 EXPOSE 8000
