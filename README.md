@@ -12,10 +12,13 @@
 ## Статус проекта
 
 Выполнены EDA, обучение pConv и условное сравнение стратегий ставок.
-Основная модель pConv — CatBoost; константа и логистическая регрессия — бейзлайны.
+Для HTTP-инференса pConv используется логистическая регрессия.
+Ручки кампании объединяют pConv, LinUCB, резервирование бюджета и обратную связь.
+CatBoost сохранён как эксперимент: он не улучшил validation log loss.
 Реализованы UCB1 и LinUCB, каждый проверен с pConv и без него.
 
-- [Прогноз конверсии](reports/catboost/README.md).
+- [Логистическая регрессия](reports/models/README.md) и [эксперимент с CatBoost](reports/catboost/README.md).
+- [HTTP-инференс и нагрузочный тест](reports/serving/README.md).
 - [Сравнение ставок](reports/bidding/README.md).
 
 [Отчёт EDA](reports/eda/README.md) и [выполненный ноутбук](notebooks/01_criteo_eda.ipynb)
@@ -23,6 +26,103 @@
 
 [Дизайн-документ](docs/ml_system_design_doc.md) содержит постановку задачи,
 схемы бейзлайна и основного решения, план пилота и ограничения данных.
+
+## Сервис ставок и pConv
+
+Если `models/pconv/logistic.joblib` уже обучен:
+
+```bash
+uv sync --locked --group train
+uv run --group train python -m scripts.export_model
+uv run uvicorn autobidding.api:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log
+```
+
+Если весов нет, сначала выполните [загрузку и EDA](#анализ-данных), затем
+`uv run --group train python scripts/train_models.py`. Веса в Git не хранятся.
+
+В другом терминале:
+
+```bash
+curl http://127.0.0.1:8000/ready
+curl -X POST http://127.0.0.1:8000/v1/predict \
+  -H 'Content-Type: application/json' --data @examples/predict.json
+```
+
+Ответ содержит `pconv`, `model_version` и `horizon_days: 30`.
+Время и категории имеют тот же формат, что в Criteo; неизвестные категории допустимы.
+Схема запроса — [examples/predict.json](examples/predict.json), интерактивная документация —
+`http://127.0.0.1:8000/docs`. Проверки процесса — `/health`, готовности модели и хранилища — `/ready`,
+счётчики — `/metrics`. Модель загружается один раз, путь можно задать через
+`PCONV_MODEL_PATH`. Для обновления модели нужен перезапуск.
+
+### Раунд кампании
+
+1. Создать кампанию с дневным бюджетом и пределом ставки:
+
+```bash
+curl -X PUT http://127.0.0.1:8000/v1/campaigns/22589171 \
+  -H 'Content-Type: application/json' --data @examples/campaign.json
+```
+
+2. Получить ставку: сервис рассчитает pConv, выберет множитель LinUCB и зарезервирует сумму.
+
+```bash
+curl -X POST http://127.0.0.1:8000/v1/campaigns/22589171/round \
+  -H 'Content-Type: application/json' --data @examples/round.json
+```
+
+3. Передать результат аукциона. Пример проигрыша освобождает резерв
+   и сразу обновляет LinUCB наградой 0:
+
+```bash
+curl -X POST http://127.0.0.1:8000/v1/campaigns/22589171/rounds/demo-1/outcome \
+  -H 'Content-Type: application/json' -d '{"won":false,"cost_micros":0}'
+curl http://127.0.0.1:8000/v1/campaigns/22589171
+```
+
+Для выигрыша передайте `won: true` и `cost_micros` не выше ставки.
+После завершения 30-дневного окна передайте в `/rounds/demo-1/reward`
+`{"converted":false}` либо `{"converted":true,"conversion_id":"unique-event",`
+`"conversion_at":<Unix-время события>}`. До завершения окна ручка возвращает 409.
+Конверсия должна произойти в пределах окна; один `conversion_id` учитывается один раз.
+Ответственность за атрибуцию события конкретному раунду лежит на отправителе.
+
+`round_id` должен быть новым для каждого аукциона. Повтор того же запроса безопасен,
+изменение его содержимого возвращает 409. Настройки созданной кампании неизменяемы.
+При `no_bid` результат аукциона отправлять не нужно.
+
+День бюджета определяется по UTC на сервере. Денежные поля — целые миллионные доли
+условной единицы, не рубли. SQLite хранит бюджет, решения и LinUCB в
+`data/campaigns.sqlite3`; путь задаётся через `BIDDING_DB_PATH`.
+Данные сохраняются при перезапуске. Потерянный результат аукциона оставляет резерв:
+автоматического снятия резерва нет, результат нужно повторить с тем же `round_id`.
+LinUCB начинает с нового состояния, совместимого с текущей логистической моделью;
+экспериментальные веса под CatBoost не загружаются.
+
+Нагрузочный тест полного раунда с собственным сервером:
+
+```bash
+uv run --group load python -m scripts.load_rounds --workers 1
+uv run --group load python -m scripts.load_rounds --workers 2 --output reports/serving/round_load/2w
+```
+
+[Результаты и ограничения](reports/serving/README.md).
+
+## Контейнер
+
+После экспорта модели:
+
+```bash
+docker build -t autobidding-pconv .
+docker run --rm -p 127.0.0.1:8000:8000 \
+  --mount type=bind,src="$(pwd)/models/serving",dst=/models,readonly \
+  --mount type=volume,src=autobidding-state,dst=/state \
+  autobidding-pconv
+```
+
+Dockerfile подготовлен; тестировался нативный запуск, так как Docker daemon
+на машине выключен. Для пилота нужны повторная проверка в контейнере и целевые
+ограничения ресурсов.
 
 ## Подход
 
@@ -140,3 +240,5 @@ uv run --group train python -m scripts.evaluate_bidding --horizon-days 30
 в `reports/catboost/` и `reports/bidding/`, веса и состояние — в `models/` вне Git.
 
 Все тесты: `uv run --group eda --group train python -m unittest discover -s tests`.
+Проверка совпадения экспортированного инференса со sklearn на реальных данных:
+`uv run --group train python -m scripts.export_model --check-database data/eda.duckdb`.

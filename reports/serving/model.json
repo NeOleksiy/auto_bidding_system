@@ -1,0 +1,7 @@
+{
+  "model_type": "logistic_regression",
+  "horizon_days": 30,
+  "source_sha256": "d25c6d72fced7945eb4e539b11d09dfa4e05f4e55ca34b966c65e50ee95dcd16",
+  "artifact_sha256": "83ca3cf4ac0b65907f9efbdb834cb67587c8e688be4c3fd7489c07e640b915b3",
+  "artifact_bytes": 329374
+}

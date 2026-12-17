@@ -1,0 +1,7 @@
+{
+  "rows": 4096,
+  "seed": 42,
+  "max_absolute_error": 5.960464477539063e-08,
+  "tolerance": 2e-06,
+  "model_version": "83ca3cf4ac0b6590"
+}

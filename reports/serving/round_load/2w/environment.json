@@ -1,0 +1,24 @@
+{
+  "unit": "round = POST /round + POST /outcome; target_rps and actual_rps count rounds",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "python": "3.12.13",
+  "logical_cpus": 10,
+  "workers": 2,
+  "rates": [
+    20,
+    50,
+    100
+  ],
+  "duration_s": 10.0,
+  "repeats": 2,
+  "timeout_s": 2.0,
+  "max_inflight": 50,
+  "warmup_rounds": 40,
+  "contexts": 256,
+  "unknown_category_every": 7,
+  "model_version": "83ca3cf4ac0b6590",
+  "wins_rule": "(round_index * 37) % 101 < 20; approximately 20%",
+  "latency": "scheduled arrival to completed decision and outcome, including dispatch lag",
+  "state": "fresh persistent SQLite WAL file, shared by workers; removed after benchmark",
+  "host_note": "client and server share the host; no resource limits"
+}

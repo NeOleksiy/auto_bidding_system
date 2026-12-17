@@ -1,0 +1,7 @@
+{
+  "daily_budget_micros": 1000000000,
+  "base_bid_micros": 1000000,
+  "max_bid_micros": 5000000,
+  "reference_pconv": 0.04891900885103877,
+  "alpha": 0.1
+}
