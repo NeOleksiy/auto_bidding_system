@@ -1,0 +1,38 @@
+{
+  "horizon_days": 30,
+  "start": 2136960,
+  "stop": 2671200,
+  "test_start": 2136960,
+  "calibration_start": 1602720,
+  "calibration_stop": 2136960,
+  "excluded_unseen_campaign_rows": 139,
+  "warmup_rows": 0,
+  "pconv": "catboost/30d",
+  "alpha": 0.1,
+  "linucb_ridge": 1.0,
+  "linucb_context": [
+    "intercept",
+    "sin_time",
+    "cos_time",
+    "budget_fraction",
+    "day_fraction",
+    "pconv_if_enabled"
+  ],
+  "arms": [
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5
+  ],
+  "budget_fraction": 0.5,
+  "max_bid_multiplier": 5,
+  "pacing_range": [
+    0.25,
+    2.0
+  ],
+  "feedback": "purchases mature after the full horizon; losses immediately return 0",
+  "last_touch": "last selected positive impression per composite event",
+  "interpretation": "conditional replay on logged purchases; cost is a hypothetical threshold",
+  "observation_boundary": "assume labels complete for the declared horizon; source does not prove completeness"
+}

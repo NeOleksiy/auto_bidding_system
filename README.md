@@ -11,10 +11,12 @@
 
 ## Статус проекта
 
-Выполнен EDA полного датасета Criteo; проектирование MVP продолжается. Описаны бизнес-требования,
-алгоритм выбора ставок, архитектура и порядок оценки. Настроено окружение
-разработки. Реализация стратегии, симулятора и прогнозной модели — следующие этапы.
-Обучение моделей и сравнение торговых стратегий пока не выполнялись.
+Выполнены EDA, обучение pConv и условное сравнение стратегий ставок.
+Основная модель pConv — CatBoost; константа и логистическая регрессия — бейзлайны.
+Реализованы UCB1 и LinUCB, каждый проверен с pConv и без него.
+
+- [Прогноз конверсии](reports/catboost/README.md).
+- [Сравнение ставок](reports/bidding/README.md).
 
 [Отчёт EDA](reports/eda/README.md) и [выполненный ноутбук](notebooks/01_criteo_eda.ipynb)
 содержат результаты анализа, визуализации и выводы для подготовки решения.
@@ -104,7 +106,7 @@ Pre-commit также проверяет YAML, TOML, конфликты слия
 uv sync --locked --group eda
 uv run --group eda python scripts/download_data.py
 uv run --group eda python scripts/run_eda.py
-uv run --group eda python -m unittest discover -s tests
+uv run --group eda --group train python -m unittest discover -s tests
 uv run --group eda jupyter lab notebooks/01_criteo_eda.ipynb
 ```
 
@@ -116,3 +118,25 @@ uv run --group eda jupyter lab notebooks/01_criteo_eda.ipynb
 Источник закреплён по ревизии, загрузчик проверяет SHA-256.
 Ноутбук содержит графики и выводы по рассчитанным агрегатам.
 После повторного анализа его можно выполнить заново через Jupyter.
+
+## Обучение моделей
+
+```bash
+uv sync --locked --group train
+uv run --group train python scripts/train_models.py
+```
+
+Нужна `data/eda.duckdb` после запуска EDA. Скрипт регрессии сохранён как бейзлайн. Основные запуски:
+
+```bash
+uv run --group train python -m scripts.train_catboost --horizon-days 30
+uv run --group train python -m scripts.train_catboost --horizon-days 1
+uv run --group train python -m scripts.evaluate_bidding --horizon-days 1
+uv run --group train python -m scripts.evaluate_bidding --horizon-days 30
+```
+
+Исходное окно — 30 дней. Суточная цель — отдельный эксперимент для проверки
+обучения бандитов с задержкой, она не заменяет бизнес-цель. Результаты —
+в `reports/catboost/` и `reports/bidding/`, веса и состояние — в `models/` вне Git.
+
+Все тесты: `uv run --group eda --group train python -m unittest discover -s tests`.
